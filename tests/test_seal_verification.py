@@ -271,6 +271,8 @@ def test_sealed_rules_awseal_011_compat_and_fail_closed(tmp_path, monkeypatch):
 
 def test_sealed_rules_repo_awseal_012_isolated(tmp_path, monkeypatch):
     """In-repo awseal 0.1.2 verifies and fails closed without leaking sys.modules."""
+    if not (_AWSEAL_DIR / "awseal").is_dir():
+        pytest.skip("in-repo awseal sibling checkout not present")
     with _scoped_repo_awseal(monkeypatch) as awseal_012:
         assert callable(getattr(awseal_012, "verify_files", None))
         from awseal import keys, seal

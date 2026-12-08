@@ -1,5 +1,7 @@
 """awtunnel CLI — validate ingress rules, and give one local port a public address.
 
+    awtunnel --version
+    awtunnel --self-test
     awtunnel validate RULES [--from-cloudflared] [--no-resolve] [--json]
     awtunnel check RULES HOSTNAME PATH [--from-cloudflared] [--json]
     awtunnel up --port 8150 [--host localhost] [--protocol http] [--name N --hostname H]
@@ -25,7 +27,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import _yaml
+from . import __version__, _yaml
 from ._seal import verify_rules_seal
 from .rc_bridge import cmd_rc, discover_rc
 from .rules import match_route, validate_rules
@@ -288,7 +290,18 @@ def main(argv: list[str] | None = None) -> int:
         prog="awtunnel",
         description=__doc__,
     )
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    ap.add_argument(
+        "-V",
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+    )
+    ap.add_argument(
+        "--self-test",
+        action="store_true",
+        help="run built-in offline self-test and exit",
+    )
+    sub = ap.add_subparsers(dest="cmd", required=False)
 
     # validate subcommand
     v = sub.add_parser("validate", help="validate a rule set")
@@ -332,6 +345,12 @@ def main(argv: list[str] | None = None) -> int:
                    help="require Ed25519 awseal verification against this public key hex")
 
     args = ap.parse_args(argv)
+
+    if args.self_test:
+        from ._selftest import run as run_selftest
+        return int(run_selftest())
+    if not args.cmd:
+        ap.error("the following arguments are required: cmd")
 
     if args.cmd in ("up", "expose"):
         return cmd_up(args)

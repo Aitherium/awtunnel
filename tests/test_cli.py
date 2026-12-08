@@ -1,11 +1,14 @@
 """Test CLI subcommands and exit codes."""
 
 import json
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 import pytest
 
+import awtunnel
 from awtunnel.cli import main
 
 
@@ -112,3 +115,60 @@ def test_validate_json_output(tmp_path, capsys):
         "--json",
     ])
     assert result == 1  # Should have findings
+
+
+def test_version_flag(capsys):
+    """--version prints the package version and exits 0."""
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--version"])
+    assert excinfo.value.code == 0
+    out = capsys.readouterr().out
+    assert f"awtunnel {awtunnel.__version__}" in out
+
+
+def test_version_short_flag(capsys):
+    """-V prints the package version and exits 0."""
+    with pytest.raises(SystemExit) as excinfo:
+        main(["-V"])
+    assert excinfo.value.code == 0
+    out = capsys.readouterr().out
+    assert awtunnel.__version__ in out
+
+
+def test_self_test_flag(capsys):
+    """--self-test runs built-in checks and returns 0."""
+    rc = main(["--self-test"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "awtunnel self-test: PASS" in out
+
+
+def test_doctor_self_test_delegates(capsys):
+    """awtunnel._doctor --self-test delegates to _selftest.run()."""
+    from awtunnel._doctor import main as doctor_main
+
+    rc = doctor_main(["--self-test"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "awtunnel self-test: PASS" in out
+
+
+def test_subprocess_version_and_self_test():
+    """CLI module invocation supports --version and --self-test cleanly."""
+    v = subprocess.run(
+        [sys.executable, "-m", "awtunnel", "--version"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert v.returncode == 0
+    assert awtunnel.__version__ in v.stdout
+
+    st = subprocess.run(
+        [sys.executable, "-m", "awtunnel", "--self-test"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert st.returncode == 0
+    assert "awtunnel self-test: PASS" in st.stdout
